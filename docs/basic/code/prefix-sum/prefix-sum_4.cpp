@@ -1,44 +1,34 @@
 #include <iostream>
 #include <vector>
 
-int main() {
-  // Input.
-  int N1, N2, N3;
-  std::cin >> N1 >> N2 >> N3;
-  std::vector<std::vector<std::vector<int>>> a(
-      N1 + 1, std::vector<std::vector<int>>(N2 + 1, std::vector<int>(N3 + 1)));
-  for (int i = 1; i <= N1; ++i)
-    for (int j = 1; j <= N2; ++j)
-      for (int k = 1; k <= N3; ++k) std::cin >> a[i][j][k];
+// --8<-- [start:core]
+int n;
+std::vector<int> a, ps;  // length = 1 << n.
 
-  // Copy.
-  auto ps = a;
-
-  // Prefix-sum for 3rd dimension.
-  for (int i = 1; i <= N1; ++i)
-    for (int j = 1; j <= N2; ++j)
-      for (int k = 1; k <= N3; ++k) ps[i][j][k] += ps[i][j][k - 1];
-
-  // Prefix-sum for 2nd dimension.
-  for (int i = 1; i <= N1; ++i)
-    for (int j = 1; j <= N2; ++j)
-      for (int k = 1; k <= N3; ++k) ps[i][j][k] += ps[i][j - 1][k];
-
-  // Prefix-sum for 1st dimension.
-  for (int i = 1; i <= N1; ++i)
-    for (int j = 1; j <= N2; ++j)
-      for (int k = 1; k <= N3; ++k) ps[i][j][k] += ps[i - 1][j][k];
-
-  // Output.
-  for (int i = 1; i <= N1; ++i) {
-    for (int j = 1; j <= N2; ++j) {
-      for (int k = 1; k <= N3; ++k) {
-        std::cout << ps[i][j][k] << ' ';
+void sum_of_subsets() {
+  ps = a;
+  // Loop over dimensions.
+  for (int i = 0; i < n; ++i) {
+    // Loop over i-th dimension.
+    for (int st = 0; st < (1 << n); ++st) {
+      // This condition implies that i-th dimension is 1.
+      if ((st >> i) & 1) {
+        // ps[... 1 ...] += ps[... 0 ...]. (i-th dimension)
+        ps[st] += ps[st ^ (1 << i)];
       }
-      std::cout << '\n';
     }
-    std::cout << '\n';
   }
+}
 
+// --8<-- [end:core]
+int main() {
+  std::cin >> n;
+  a.resize(1 << n);
+  for (int& x : a) std::cin >> x;
+
+  sum_of_subsets();
+
+  for (int x : ps) std::cout << x << ' ';
+  std::cout << std::endl;
   return 0;
 }
