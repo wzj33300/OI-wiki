@@ -1,60 +1,86 @@
 #include <iostream>
-using LL = long long;
-LL n, a[100005], d[270000], b[270000];
+#include <vector>
 
-void build(LL l, LL r, LL p) {  // l:区间左端点 r:区间右端点 p:节点标号
-  if (l == r) {
-    d[p] = a[l];  // 将节点赋值
-    return;
+// --8<-- [start:info]
+// Sum.
+struct Info {
+  long long sum;
+
+  Info(long long x = 0) : sum(x) {}
+
+  Info operator+(const Info& o) const { return Info(sum + o.sum); }
+
+  Info& operator+=(const Info& o) { return *this = *this + o; }
+};
+
+// --8<-- [end:info]
+// --8<-- [start:seg-tree]
+// Segment tree.
+class SegmentTree {
+  int rt, id, L, R;
+  std::vector<int> lc, rc;
+  std::vector<Info> val;
+
+  void push_up(int cr) { val[cr] = val[lc[cr]] + val[rc[cr]]; }
+
+  void build(int cr, int ll, int rr, const std::vector<int>& vec) {
+    if (ll == rr) return (void)(val[cr] = Info(vec[ll - L]));
+    int mm = ll + ((rr - ll) >> 1);
+    build(lc[cr] = ++id, ll, mm, vec);
+    build(rc[cr] = ++id, mm + 1, rr, vec);
+    push_up(cr);
   }
-  LL m = l + ((r - l) >> 1);
-  build(l, m, p << 1), build(m + 1, r, (p << 1) | 1);  // 分别建立子树
-  d[p] = d[p << 1] + d[(p << 1) | 1];
-}
 
-void update(LL l, LL r, LL c, LL s, LL t, LL p) {
-  if (l <= s && t <= r) {
-    d[p] += (t - s + 1) * c, b[p] += c;  // 如果区间被包含了，直接得出答案
-    return;
-  }
-  LL m = s + ((t - s) >> 1);
-  if (b[p])
-    d[p << 1] += b[p] * (m - s + 1), d[(p << 1) | 1] += b[p] * (t - m),
-        b[p << 1] += b[p], b[(p << 1) | 1] += b[p];
-  b[p] = 0;
-  if (l <= m)
-    update(l, r, c, s, m, p << 1);  // 本行和下面的一行用来更新p*2和p*2+1的节点
-  if (r > m) update(l, r, c, m + 1, t, (p << 1) | 1);
-  d[p] = d[p << 1] + d[(p << 1) | 1];  // 计算该节点区间和
-}
-
-LL getsum(LL l, LL r, LL s, LL t, LL p) {
-  if (l <= s && t <= r) return d[p];
-  LL m = s + ((t - s) >> 1);
-  if (b[p])
-    d[p << 1] += b[p] * (m - s + 1), d[(p << 1) | 1] += b[p] * (t - m),
-        b[p << 1] += b[p], b[(p << 1) | 1] += b[p];
-  b[p] = 0;
-  LL sum = 0;
-  if (l <= m)
-    sum =
-        getsum(l, r, s, m, p << 1);  // 本行和下面的一行用来更新p*2和p*2+1的答案
-  if (r > m) sum += getsum(l, r, m + 1, t, (p << 1) | 1);
-  return sum;
-}
-
-int main() {
-  std::ios::sync_with_stdio(false);
-  LL q, i1, i2, i3, i4;
-  std::cin >> n >> q;
-  for (LL i = 1; i <= n; i++) std::cin >> a[i];
-  build(1, n, 1);
-  while (q--) {
-    std::cin >> i1 >> i2 >> i3;
-    if (i1 == 2)
-      std::cout << getsum(i2, i3, 1, n, 1) << std::endl;  // 直接调用操作函数
+  void modify(int cr, int ll, int rr, int x, int v) {
+    if (ll == rr) return (void)(val[cr] += Info(v));
+    int mm = ll + ((rr - ll) >> 1);
+    if (x <= mm)
+      modify(lc[cr], ll, mm, x, v);
     else
-      std::cin >> i4, update(i2, i3, i4, 1, n, 1);
+      modify(rc[cr], mm + 1, rr, x, v);
+    push_up(cr);
+  }
+
+  Info query(int cr, int ll, int rr, int tl, int tr) {
+    if (tl <= ll && rr <= tr) return val[cr];
+    int mm = ll + ((rr - ll) >> 1);
+    Info res;
+    if (tl <= mm) res = query(lc[cr], ll, mm, tl, tr);
+    if (mm < tr) res += query(rc[cr], mm + 1, rr, tl, tr);
+    return res;
+  }
+
+ public:
+  SegmentTree(int n, const std::vector<int>& vec)
+      : rt(0), id(0), L(0), R(n - 1), lc(n << 1), rc(n << 1), val(n << 1) {
+    build(rt = ++id, L, R, vec);
+  }
+
+  void modify(int x, int v) { modify(rt, L, R, x, v); }
+
+  Info query(int l, int r) { return query(rt, L, R, l, r); }
+};
+
+// --8<-- [end:seg-tree]
+int main() {
+  std::ios::sync_with_stdio(false), std::cin.tie(nullptr);
+  int n, q;
+  std::cin >> n >> q;
+  std::vector<int> vec(n);
+  for (auto& x : vec) std::cin >> x;
+  SegmentTree seg(n, vec);
+  for (; q; --q) {
+    int op;
+    std::cin >> op;
+    if (op == 0) {
+      int p, x;
+      std::cin >> p >> x;
+      seg.modify(p, x);
+    } else if (op == 1) {
+      int l, r;
+      std::cin >> l >> r;
+      std::cout << seg.query(l, r - 1).sum << '\n';
+    }
   }
   return 0;
 }

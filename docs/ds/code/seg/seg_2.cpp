@@ -1,120 +1,99 @@
+#include <algorithm>
 #include <iostream>
-using ll = long long;
+#include <vector>
 
-int n, m;
-ll mod;
-ll a[100005], sum[400005], mul[400005], laz[400005];
+// --8<-- [start:info]
+// Maximum (non-empty) subarray sum
+struct Info {
+  int sum;  // sum of the whole interval
+  int lma;  // maximum sum of a non-empty prefix
+  int rma;  // maximum sum of a non-empty suffix
+  int ma;   // maximum sum of a non-empty subarray
 
-void up(int i) { sum[i] = (sum[(i << 1)] + sum[(i << 1) | 1]) % mod; }
+  Info() : sum(0), lma(-1e9), rma(-1e9), ma(-1e9) {}
 
-void pd(int i, int s, int t) {
-  int l = (i << 1), r = (i << 1) | 1, mid = (s + t) >> 1;
-  if (mul[i] != 1) {  // 懒标记传递，两个懒标记
-    mul[l] *= mul[i];
-    mul[l] %= mod;
-    mul[r] *= mul[i];
-    mul[r] %= mod;
-    laz[l] *= mul[i];
-    laz[l] %= mod;
-    laz[r] *= mul[i];
-    laz[r] %= mod;
-    sum[l] *= mul[i];
-    sum[l] %= mod;
-    sum[r] *= mul[i];
-    sum[r] %= mod;
-    mul[i] = 1;
+  Info(int x) : sum(x), lma(x), rma(x), ma(x) {}
+
+  Info(int _s, int _l, int _r, int _m) : sum(_s), lma(_l), rma(_r), ma(_m) {}
+
+  Info operator+(const Info& o) const {
+    return Info(sum + o.sum, std::max(lma, sum + o.lma),
+                std::max(rma + o.sum, o.rma),
+                std::max(std::max(ma, o.ma), rma + o.lma));
   }
-  if (laz[i]) {  // 懒标记传递
-    sum[l] += laz[i] * (mid - s + 1);
-    sum[l] %= mod;
-    sum[r] += laz[i] * (t - mid);
-    sum[r] %= mod;
-    laz[l] += laz[i];
-    laz[l] %= mod;
-    laz[r] += laz[i];
-    laz[r] %= mod;
-    laz[i] = 0;
+
+  Info& operator+=(const Info& o) { return *this = *this + o; }
+};
+
+// --8<-- [end:info]
+// --8<-- [start:seg-tree]
+// Segment tree.
+class SegmentTree {
+  int rt, id, L, R;
+  std::vector<int> lc, rc;
+  std::vector<Info> val;
+
+  void push_up(int cr) { val[cr] = val[lc[cr]] + val[rc[cr]]; }
+
+  void build(int cr, int ll, int rr, const std::vector<int>& vec) {
+    if (ll == rr) return (void)(val[cr] = Info(vec[ll - L]));
+    int mm = ll + ((rr - ll) >> 1);
+    build(lc[cr] = ++id, ll, mm, vec);
+    build(rc[cr] = ++id, mm + 1, rr, vec);
+    push_up(cr);
   }
-  return;
-}
 
-void build(int s, int t, int i) {
-  mul[i] = 1;
-  if (s == t) {
-    sum[i] = a[s];
-    return;
+  void modify(int cr, int ll, int rr, int x, int v) {
+    if (ll == rr) return (void)(val[cr] = Info(v));
+    int mm = ll + ((rr - ll) >> 1);
+    if (x <= mm)
+      modify(lc[cr], ll, mm, x, v);
+    else
+      modify(rc[cr], mm + 1, rr, x, v);
+    push_up(cr);
   }
-  int mid = s + ((t - s) >> 1);
-  build(s, mid, i << 1);  // 建树
-  build(mid + 1, t, (i << 1) | 1);
-  up(i);
-}
 
-void chen(int l, int r, int s, int t, int i, ll z) {
-  int mid = s + ((t - s) >> 1);
-  if (l <= s && t <= r) {
-    mul[i] *= z;
-    mul[i] %= mod;  // 这是取模的
-    laz[i] *= z;
-    laz[i] %= mod;  // 这是取模的
-    sum[i] *= z;
-    sum[i] %= mod;  // 这是取模的
-    return;
+  Info query(int cr, int ll, int rr, int tl, int tr) {
+    if (tl <= ll && rr <= tr) return val[cr];
+    int mm = ll + ((rr - ll) >> 1);
+    Info res;
+    if (tl <= mm) res = query(lc[cr], ll, mm, tl, tr);
+    if (mm < tr) res += query(rc[cr], mm + 1, rr, tl, tr);
+    return res;
   }
-  pd(i, s, t);
-  if (mid >= l) chen(l, r, s, mid, (i << 1), z);
-  if (mid + 1 <= r) chen(l, r, mid + 1, t, (i << 1) | 1, z);
-  up(i);
-}
 
-void add(int l, int r, int s, int t, int i, ll z) {
-  int mid = s + ((t - s) >> 1);
-  if (l <= s && t <= r) {
-    sum[i] += z * (t - s + 1);
-    sum[i] %= mod;  // 这是取模的
-    laz[i] += z;
-    laz[i] %= mod;  // 这是取模的
-    return;
+ public:
+  SegmentTree(int n, const std::vector<int>& vec)
+      : rt(0), id(0), L(1), R(n), lc(n << 1), rc(n << 1), val(n << 1) {
+    build(rt = ++id, L, R, vec);
   }
-  pd(i, s, t);
-  if (mid >= l) add(l, r, s, mid, (i << 1), z);
-  if (mid + 1 <= r) add(l, r, mid + 1, t, (i << 1) | 1, z);
-  up(i);
-}
 
-ll getans(int l, int r, int s, int t,
-          int i) {  // 得到答案，可以看下上面懒标记助于理解
-  int mid = s + ((t - s) >> 1);
-  ll tot = 0;
-  if (l <= s && t <= r) return sum[i];
-  pd(i, s, t);
-  if (mid >= l) tot += getans(l, r, s, mid, (i << 1));
-  tot %= mod;
-  if (mid + 1 <= r) tot += getans(l, r, mid + 1, t, (i << 1) | 1);
-  return tot % mod;
-}
+  void modify(int x, int v) { modify(rt, L, R, x, v); }
 
-using std::cin;
-using std::cout;
+  Info query(int l, int r) { return query(rt, L, R, l, r); }
+};
 
-int main() {  // 读入
-  cin.tie(nullptr)->sync_with_stdio(false);
-  int i, j, x, y, bh;
-  ll z;
-  cin >> n >> m >> mod;
-  for (i = 1; i <= n; i++) cin >> a[i];
-  build(1, n, 1);  // 建树
-  for (i = 1; i <= m; i++) {
-    cin >> bh;
-    if (bh == 1) {
-      cin >> x >> y >> z;
-      chen(x, y, 1, n, 1, z);
-    } else if (bh == 2) {
-      cin >> x >> y >> z;
-      add(x, y, 1, n, 1, z);
-    } else if (bh == 3) {
-      cin >> x >> y;
-      cout << getans(x, y, 1, n, 1) << '\n';
+// --8<-- [end:seg-tree]
+int main() {
+  std::ios::sync_with_stdio(false), std::cin.tie(nullptr);
+  int n;
+  std::cin >> n;
+  std::vector<int> vec(n);
+  for (auto& x : vec) std::cin >> x;
+  SegmentTree seg(n, vec);
+  int m;
+  std::cin >> m;
+  for (; m; --m) {
+    int op;
+    std::cin >> op;
+    if (op == 0) {
+      int x, y;
+      std::cin >> x >> y;
+      seg.modify(x, y);
+    } else if (op == 1) {
+      int l, r;
+      std::cin >> l >> r;
+      std::cout << seg.query(l, r).ma << '\n';
     }
   }
   return 0;

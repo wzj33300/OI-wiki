@@ -5,13 +5,17 @@
 #include <map>
 #include <random>
 #include <sstream>
+#include <string>
+#include <tuple>
+#include <utility>
+#include <vector>
 
 using i64 = int64_t;
 using u64 = uint64_t;
 
 void solve_case(int Case);
 
-int main(int argc, char* argv[]) {
+int main() {
   std::ios::sync_with_stdio(false), std::cin.tie(nullptr);
   int T = 1;
   // std::cin >> T;
@@ -117,7 +121,7 @@ class DynamicForest {
      * Merge two treap a and b into a single treap, with keys in a less than
      * keys in b.
      *
-     * In the other word, concating sequence a and sequence b.
+     * In the other word, concatenating sequence a and sequence b.
      */
     static Node* Merge(Node* a, Node* b) {
       if (a == nullptr) return b;
@@ -137,7 +141,7 @@ class DynamicForest {
     /**
      * Get the number of nodes with keys less than or equal to the key of p.
      *
-     * In the other word, the the 1-based index of p inside the sequencec
+     * In the other word, the 1-based index of p inside the sequence
      * containing p.
      */
     static int GetPosition(Node* p) {
@@ -153,7 +157,7 @@ class DynamicForest {
     }
 
     /**
-     * Split sequence containning p into two sequences, the first one contains
+     * Split sequence containing p into two sequences, the first one contains
      * the first k elements, the second one contains the remaining elements.
      */
     static std::pair<Node*, Node*> Split(Node* p, int k) {
@@ -187,12 +191,13 @@ class DynamicForest {
     /*
      * Bottom up split treap p into 2 treaps a and b.
      *   - a: a treap containing nodes with position less than or equal to p.
-     *   - b: a treap containing nodes with postion greater than p.
+     *   - b: a treap containing nodes with position greater than p.
      *
-     * In the other word, split sequence containning p into two sequences, the
+     * In the other word, split sequence containing p into two sequences, the
      * first one contains elements before p and element p, the second one
      * contains elements after p.
      */
+    // --8<-- [start:split-up-2]
     static std::pair<Node*, Node*> SplitUp2(Node* p) {
       assert(p != nullptr);
 
@@ -230,13 +235,15 @@ class DynamicForest {
       return {a, b};
     }
 
+    // --8<-- [end:split-up-2]
+
     /*
      * Bottom up split treap p into 3 treaps a, b and c.
      *   - a: a treap containing nodes with key less than p.
      *   - b: a treap containing nodes with key greater than p.
      *   - c: a treap containing nodes with key equal p.
      *
-     * In the other word, split sequence containning p into three sequences, the
+     * In the other word, split sequence containing p into three sequences, the
      * first one contains elements before p, the second one contains element p,
      * the third one contains elements after p.
      */
@@ -315,38 +322,37 @@ class DynamicForest {
     }
   }
 
+  // --8<-- [start:make-root]
+  Node* MakeRoot(int u) {
+    Node *L1, *L2;
+    std::tie(L1, L2) = Treap::SplitUp2(vertices_[u]);
+    Node* root = Treap::Merge(L2, L1);
+    assert(Treap::GetPosition(vertices_[u]) == GetSize(root));
+    return root;
+  }
+
+  // --8<-- [end:make-root]
+
+  // --8<-- [start:insert]
   void Insert(int u, int v) {
     assert(!tree_edges_[u].count(v));
     assert(!tree_edges_[v].count(u));
 
-    Node* vertex_u = vertices_[u];
-    Node* vertex_v = vertices_[v];
-
+    Node* L1 = MakeRoot(u);
+    Node* L2 = MakeRoot(v);
     Node* edge_uv = AllocateNode(u, v);
     Node* edge_vu = AllocateNode(v, u);
     tree_edges_[u][v] = edge_uv;
     tree_edges_[v][u] = edge_vu;
 
-    int position_u = Treap::GetPosition(vertex_u);
-    int position_v = Treap::GetPosition(vertex_v);
-
-    auto p1 = Treap::SplitUp2(vertex_u);
-    auto p2 = Treap::SplitUp2(vertex_v);
-    auto L11 = p1.first, L12 = p1.second;
-    auto L21 = p2.first, L22 = p2.second;
-
-    assert(GetSize(L11) == position_u);
-    assert(GetSize(L21) == position_v);
-
-    Node* result = nullptr;
-    result = Treap::Merge(result, L12);
-    result = Treap::Merge(result, L11);
-    result = Treap::Merge(result, edge_uv);
-    result = Treap::Merge(result, L22);
-    result = Treap::Merge(result, L21);
-    result = Treap::Merge(result, edge_vu);
+    Node* L = Treap::Merge(L1, edge_uv);
+    L = Treap::Merge(L, L2);
+    Treap::Merge(L, edge_vu);
   }
 
+  // --8<-- [end:insert]
+
+  // --8<-- [start:delete]
   void Delete(int u, int v) {
     assert(tree_edges_[u].count(v));
     assert(tree_edges_[v].count(u));
@@ -363,21 +369,22 @@ class DynamicForest {
       std::swap(position_uv, position_vu);
     }
 
-    auto p1 = Treap::SplitUp3(edge_uv);
-    auto L1 = std::get<0>(p1), uv = std::get<1>(p1);
+    Node *L1, *uv;
+    std::tie(L1, uv, std::ignore) = Treap::SplitUp3(edge_uv);
     assert(GetSize(L1) == position_uv - 1);
     assert(GetSize(uv) == 1);
 
-    auto p2 = Treap::SplitUp3(edge_vu);
-    auto L2 = std::get<0>(p2), vu = std::get<1>(p2), L3 = std::get<2>(p2);
+    Node *L2, *vu, *L3;
+    std::tie(L2, vu, L3) = Treap::SplitUp3(edge_vu);
     assert(GetSize(L2) == position_vu - position_uv - 1);
     assert(GetSize(vu) == 1);
 
-    L1 = Treap::Merge(L1, L3);
-
-    FreeNode(edge_uv);
-    FreeNode(edge_vu);
+    Treap::Merge(L1, L3);
+    FreeNode(uv);
+    FreeNode(vu);
   }
+
+  // --8<-- [end:delete]
 
   bool IsConnected(int u, int v) {
     Node* vertex_u = vertices_[u];

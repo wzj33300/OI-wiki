@@ -1,8 +1,7 @@
-#include <algorithm>
-#include <cstring>
 #include <iostream>
 #include <queue>
 #include <set>
+#include <utility>
 using namespace std;
 constexpr int dx[4] = {1, -1, 0, 0}, dy[4] = {0, 0, 1, -1};
 int fx, fy;
@@ -23,7 +22,7 @@ int h(matrix a) {
   int ret = 0;
   for (int i = 1; i <= 3; i++)
     for (int j = 1; j <= 3; j++)
-      if (a.a[i][j] != st.a[i][j]) ret++;
+      if (a.a[i][j] != st.a[i][j] && a.a[i][j] != 0) ret++;
   return ret;
 }
 
@@ -53,6 +52,7 @@ int main() {
       cin >> ch;
       f.a[i][j] = ch - '0';
     }
+  s.insert(f);
   q.push({f, 0});
   while (!q.empty()) {
     x = q.top();
